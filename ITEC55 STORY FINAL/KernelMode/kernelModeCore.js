@@ -163,47 +163,52 @@ export default class kernelModeCore {
   
 static roundRobin(createLifecycleTracker,processQueue,STATES,getAverages){
   
-const quantum = Number(localStorage.getItem('quantumTime')) || 2;
+const quantum = Number(localStorage.getItem('quantumTime')) || 2; // this is the quantum time set to 2
 
-  const rrTracker = createLifecycleTracker(processQueue);
-  const rrQueue = [...processQueue]
+  const rrTracker = createLifecycleTracker(processQueue); // this is responsible to track every time a process change a state
+  
+  const rrQueue = [...processQueue] // this is responsible in sorting the processes from the least arrival time to the highest
     .sort((a, b) => a.arrival - b.arrival)
     .map((p) => ({ ...p, remainingBurst: p.burst }));
 
-  const readyQueue = [];
+
+  const readyQueue = [];// here is where the orders or process will be push for execution
   const rrGantt = [];
   const rrMetrics = [];
-  let rrTime = 0;
+  let rrTime = 0;// this serves as a private timer of round robin so it can stamp a time of a processes state and execution
   let idx = 0;
 
-  while (idx < rrQueue.length && rrQueue[idx].arrival <= rrTime) {
-    readyQueue.push(rrQueue[idx++]);
-  }/* this block handles the arrival time to the ready queue */
 
-  while (readyQueue.length > 0 || idx < rrQueue.length) {
-    if (readyQueue.length === 0) {
-      rrTime = rrQueue[idx].arrival;
-      while (idx < rrQueue.length && rrQueue[idx].arrival <= rrTime) {
+  while (idx < rrQueue.length && rrQueue[idx].arrival <= rrTime) { //this loop look to the arrival time of the process if the arrival 
+    readyQueue.push(rrQueue[idx++]);                               // is 0 it will execute
+  }
+
+
+  while (readyQueue.length > 0 || idx < rrQueue.length) { // this block or while will execute until the arrival time is not 0 if it is the
+    
+    if (readyQueue.length === 0) {                        //rrTime will be reassigned to the current arrivalTime of a process that it points
+      rrTime = rrQueue[idx].arrival;                      //so that the past arrival time can be track and used for sorting
+      while (idx < rrQueue.length && rrQueue[idx].arrival <= rrTime) {// this starts the round robin timer which is the first arrival time of a process
         readyQueue.push(rrQueue[idx++]);
       }
     }
 
     const current = readyQueue.shift();
-    const execTime = Math.min(current.remainingBurst, quantum);
-    const startTime = rrTime;
+    const execTime = Math.min(current.remainingBurst, quantum);// this is needed so that when there is a 1 burst remaining 
+    const startTime = rrTime;                                  // it will return the remaining quantum time that is not used to process
 
-    rrTracker.transition(current.pid, STATES.RUNNING, startTime, `Dispatched to CPU (RR q=${quantum})`);
+    rrTracker.transition(current.pid, STATES.RUNNING, startTime, `Dispatched to CPU (RR q=${quantum})`); // this toggles the state to running meaning it is the time of execution
 
-    rrTime += execTime;
-    current.remainingBurst -= execTime;
-    rrGantt.push({ 
+    rrTime += execTime;// this is where the exact time will be added
+    current.remainingBurst -= execTime; // this is the simulation of execution 
+    rrGantt.push({  //pushing the process the is executed and is sorted as a gantchart
       pid: current.pid, 
       arrival:current.arrival,
       startTime, 
       CT: rrTime, 
       burst: current.burst});
 
-    while (idx < rrQueue.length && rrQueue[idx].arrival <= rrTime) {
+    while (idx < rrQueue.length && rrQueue[idx].arrival <= rrTime) { 
       readyQueue.push(rrQueue[idx++]);
     }
 
